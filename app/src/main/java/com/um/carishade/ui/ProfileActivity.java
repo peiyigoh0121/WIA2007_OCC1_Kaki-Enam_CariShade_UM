@@ -3,7 +3,11 @@ package com.um.carishade.ui;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -12,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -25,15 +30,32 @@ public class ProfileActivity extends AppCompatActivity {
     private ImageButton backButton;
     private ShapeableImageView profilePic;
     private FloatingActionButton changePhotoButton;
-    private TextView profileName, profileEmail;
-    private TextView StudentFullName, StudentEmail, StudentMatricNum;
-    private MaterialSwitch coveredWalkway, acShortcuts;
+    private TextView profileName, profileEmail, profileFaculty;
+    private EditText StudentFullName, StudentMatricNum;
+    private TextView StudentEmail;
+    private Spinner spinnerFaculty;
+    private MaterialButton btnSaveDetails;
+    private MaterialSwitch coveredWalkway, acShortcuts, heatAlertSwitch;
+    private ChipGroup heatSensitivityGroup;
     private TextView changePasswordRow;
     private MaterialButton logoutButton;
 
     private SessionManager sessionManager;
     private UserDatabaseHelper dbHelper;
     private String currentUserEmail;
+
+    private static final String[] UM_FACULTIES = {
+            "FSKTM",
+            "Faculty of Engineering",
+            "Faculty of Science",
+            "Faculty of Business & Economics",
+            "Faculty of Law",
+            "Faculty of Arts & Social Sciences",
+            "Faculty of Medicine",
+            "Faculty of Built Environment",
+            "Faculty of Languages & Linguistics",
+            "Faculty of Education"
+    };
 
     private final ActivityResultLauncher<String[]> pickImageLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -70,13 +92,23 @@ public class ProfileActivity extends AppCompatActivity {
         changePhotoButton = findViewById(R.id.changePhotoButton);
         profileName = findViewById(R.id.profileName);
         profileEmail = findViewById(R.id.profileEmail);
+        profileFaculty = findViewById(R.id.profileFaculty);
         StudentFullName = findViewById(R.id.StudentFullName);
         StudentEmail = findViewById(R.id.StudentEmail);
         StudentMatricNum = findViewById(R.id.StudentMatricNum);
+        spinnerFaculty = findViewById(R.id.spinnerFaculty);
+        btnSaveDetails = findViewById(R.id.btnSaveDetails);
         coveredWalkway = findViewById(R.id.coveredWalkway);
         acShortcuts = findViewById(R.id.acShortcuts);
+        heatSensitivityGroup = findViewById(R.id.heatSensitivityGroup);
+        heatAlertSwitch = findViewById(R.id.heatAlertSwitch);
         changePasswordRow = findViewById(R.id.changePasswordRow);
         logoutButton = findViewById(R.id.logoutButton);
+
+        ArrayAdapter<String> facultyAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_dropdown_item, UM_FACULTIES
+        );
+        spinnerFaculty.setAdapter(facultyAdapter);
 
         loadUserProfile();
 
@@ -86,13 +118,12 @@ public class ProfileActivity extends AppCompatActivity {
                 pickImageLauncher.launch(new String[]{"image/*"})
         );
 
-        coveredWalkway.setOnCheckedChangeListener((buttonView, isChecked) ->
-                dbHelper.updateShadePreferences(currentUserEmail, isChecked, acShortcuts.isChecked())
-        );
+        btnSaveDetails.setOnClickListener(v -> saveStudentDetails());
 
-        acShortcuts.setOnCheckedChangeListener((buttonView, isChecked) ->
-                dbHelper.updateShadePreferences(currentUserEmail, coveredWalkway.isChecked(), isChecked)
-        );
+        coveredWalkway.setOnCheckedChangeListener((buttonView, isChecked) -> saveAllPreferences());
+        acShortcuts.setOnCheckedChangeListener((buttonView, isChecked) -> saveAllPreferences());
+        heatAlertSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> saveAllPreferences());
+        heatSensitivityGroup.setOnCheckedStateChangeListener((group, checkedIds) -> saveAllPreferences());
 
         changePasswordRow.setOnClickListener(v -> {
             Intent intent = new Intent(ProfileActivity.this, ResetPwActivity.class);
@@ -114,14 +145,34 @@ public class ProfileActivity extends AppCompatActivity {
             return;
         }
 
+        String faculty = !TextUtils.isEmpty(user.getFaculty()) ? user.getFaculty() : "FSKTM";
+
         profileName.setText(user.getFullName());
         profileEmail.setText(user.getEmail());
+        profileFaculty.setText(faculty);
         StudentFullName.setText(user.getFullName());
         StudentEmail.setText(user.getEmail());
         StudentMatricNum.setText(user.getMatricNo());
 
+        for (int i = 0; i < UM_FACULTIES.length; i++) {
+            if (UM_FACULTIES[i].equalsIgnoreCase(faculty)) {
+                spinnerFaculty.setSelection(i);
+                break;
+            }
+        }
+
         coveredWalkway.setChecked(user.isPrioritizeCovered());
         acShortcuts.setChecked(user.isIncludeAcShortcuts());
+        heatAlertSwitch.setChecked(user.isHeatNotifications());
+
+        String heatLevel = user.getHeatSensitivity();
+        if ("Low".equalsIgnoreCase(heatLevel)) {
+            heatSensitivityGroup.check(R.id.chipHeatLow);
+        } else if ("High".equalsIgnoreCase(heatLevel)) {
+            heatSensitivityGroup.check(R.id.chipHeatHigh);
+        } else {
+            heatSensitivityGroup.check(R.id.chipHeatModerate);
+        }
 
         if (user.getProfileUri() != null && !user.getProfileUri().isEmpty()) {
             try {
@@ -130,6 +181,51 @@ public class ProfileActivity extends AppCompatActivity {
             }
         }
     }
+
+    private void saveStudentDetails() {
+        String newName = StudentFullName.getText().toString().trim();
+        String newMatric = StudentMatricNum.getText().toString().trim().toUpperCase();
+        String selectedFaculty = spinnerFaculty.getSelectedItem().toString();
+
+        if (TextUtils.isEmpty(newName)) {
+            StudentFullName.setError("Full name cannot be empty");
+            StudentFullName.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(newMatric)) {
+            StudentMatricNum.setError("Matric No. cannot be empty");
+            StudentMatricNum.requestFocus();
+            return;
+        }
+
+        boolean updated = dbHelper.updateProfileDetails(currentUserEmail, newName, newMatric, selectedFaculty);
+        if (updated) {
+            profileName.setText(newName);
+            profileFaculty.setText(selectedFaculty);
+            Toast.makeText(this, "Profile details updated!", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "Failed to update details", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveAllPreferences() {
+        String heatSensitivity = "Moderate";
+        int checkedId = heatSensitivityGroup.getCheckedChipId();
+        if (checkedId == R.id.chipHeatLow) {
+            heatSensitivity = "Low";
+        } else if (checkedId == R.id.chipHeatHigh) {
+            heatSensitivity = "High";
+        }
+
+        dbHelper.updateShadeAndHeatPreferences(
+                currentUserEmail,
+                coveredWalkway.isChecked(),
+                acShortcuts.isChecked(),
+                heatSensitivity,
+                heatAlertSwitch.isChecked()
+        );
+    }
+
 
     private void goToLogin() {
         Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);

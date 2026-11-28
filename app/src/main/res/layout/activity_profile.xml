@@ -218,12 +218,16 @@
                     android:textColor="@color/text_gray"
                     android:textSize="12sp" />
 
-                <TextView
+                <EditText
                     android:id="@+id/StudentFullName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layout_marginBottom="10dp"
+                    android:background="@null"
+                    android:hint="Enter full name"
+                    android:inputType="textPersonName"
+                    android:padding="0dp"
                     android:text="Student Name"
                     android:textColor="@color/text_dark"
                     android:textSize="14sp"
@@ -269,12 +273,16 @@
                     android:textColor="@color/text_gray"
                     android:textSize="12sp" />
 
-                <TextView
+                <EditText
                     android:id="@+id/StudentMatricNum"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layout_marginBottom="10dp"
+                    android:background="@null"
+                    android:hint="Enter matric number"
+                    android:inputType="textCapCharacters"
+                    android:padding="0dp"
                     android:text="23001234"
                     android:textColor="@color/text_dark"
                     android:textSize="14sp" />
@@ -284,6 +292,33 @@
                     android:layout_height="1dp"
                     android:layout_marginBottom="10dp"
                     android:background="@color/border_gray" />
+
+                <!-- Row 4: Faculty -->
+                <TextView
+                    android:id="@+id/FacultyLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Faculty"
+                    android:textColor="@color/text_gray"
+                    android:textSize="12sp" />
+
+                <Spinner
+                    android:id="@+id/spinnerFaculty"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveDetails"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:text="Save Profile Details"
+                    android:textColor="@color/text_white"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/brand_green"
+                    app:cornerRadius="10dp" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -423,6 +458,64 @@
                     android:textSize="14sp"
                     app:thumbTint="@color/text_white"
                     app:trackTint="@color/brand_green" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@color/border_gray" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Heat Sensitivity Level"
+                    android:textColor="@color/text_gray"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/heatSensitivityGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipHeatLow"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Low" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipHeatModerate"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="Moderate" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipHeatHigh"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="High" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/heatAlertSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:checked="true"
+                    android:text="High-UV &amp; Heat Alert Notifications"
+                    android:textColor="@color/text_dark"
+                    android:textSize="14sp"
+                    app:thumbTint="@color/text_white"
+                    app:trackTint="@color/brand_green" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
