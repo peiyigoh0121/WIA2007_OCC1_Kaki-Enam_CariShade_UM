@@ -1,5 +1,6 @@
 package com.um.carishade;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -18,6 +19,11 @@ import com.um.carishade.model.ShadeSegment;
 import com.um.carishade.model.ShadedRoute;
 import com.um.carishade.ui.NavigationOverlayFragment;
 import com.um.carishade.ui.ShadedMapOverlayManager;
+import com.um.carishade.data.SessionManager;
+import com.um.carishade.data.UserDatabaseHelper;
+import com.um.carishade.model.User;
+import com.um.carishade.ui.LoginActivity;
+import com.um.carishade.ui.ProfileActivity;
 
 import java.util.List;
 
@@ -28,10 +34,23 @@ public class MainActivity extends AppCompatActivity {
     private CampusPathRepository pathRepository;
     private ShadedPathfinder shadedPathfinder;
     private ShadedMapOverlayManager overlayManager;
+    private SessionManager sessionManager;
+    private UserDatabaseHelper userDbHelper;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Check if user is logged in. If not, navigate to LoginActivity
+        sessionManager = new SessionManager(this);
+        if (!sessionManager.isLoggedIn()) {
+            Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return;
+        }
+
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -39,6 +58,18 @@ public class MainActivity extends AppCompatActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
+
+        userDbHelper = new UserDatabaseHelper(this);
+
+        // 2. Open ProfileActivity when profile icon is clicked
+        /*
+        // TODO: Uncomment this once you add a profile button to activity_main.xml
+        View btnProfile = findViewById(R.id.btnProfile);
+        btnProfile.setOnClickListener(v -> {
+            Intent intent = new Intent(MainActivity.this, ProfileActivity.class);
+            startActivity(intent);
+        });
+        */
 
         initPartDShadedRouting();
     }
@@ -56,7 +87,17 @@ public class MainActivity extends AppCompatActivity {
         overlayManager = new ShadedMapOverlayManager();
         overlayManager.renderShadedNetwork(allSegments);
 
-        // 4. Test route calculation from KK8 to FSKTM under high UV conditions
+        // 4. Load logged-in user's shade preference from SQLite (defaults to true)
+        boolean prioritizeShade = true;
+        String email = sessionManager.getUserEmail();
+        if (email != null) {
+            User currentUser = userDbHelper.getUserByEmail(email);
+            if (currentUser != null) {
+                prioritizeShade = currentUser.isPrioritizeCovered();
+            }
+        }
+
+        // 5. Test route calculation from KK8 to FSKTM under high UV conditions
         CampusNode origin = pathRepository.findNodeById("KK8");
         CampusNode destination = pathRepository.findNodeById("FSKTM");
 
@@ -79,7 +120,7 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "Step: " + step);
             }
 
-            // 5. Attach NavigationOverlayFragment to R.id.nav_overlay_container in activity_main.xml
+            // 6. Attach NavigationOverlayFragment to R.id.nav_overlay_container in activity_main.xml
             NavigationOverlayFragment navFragment = NavigationOverlayFragment.newInstance(bestRoute);
             navFragment.setOnNavigationActionListener(new NavigationOverlayFragment.OnNavigationActionListener() {
                 @Override
