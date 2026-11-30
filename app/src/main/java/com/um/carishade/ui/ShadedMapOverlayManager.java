@@ -6,19 +6,20 @@ import com.um.carishade.model.ShadeSegment;
 import com.um.carishade.model.ShadeSegment.ShadeType;
 import com.um.carishade.model.ShadedRoute;
 
-import java.util.List;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Polyline;
 
-// TODO: Import com.google.android.gms.maps.GoogleMap;
-// TODO: Import com.google.android.gms.maps.model.LatLng;
-// TODO: Import com.google.android.gms.maps.model.PolylineOptions;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ShadedMapOverlayManager {
 
-    // private GoogleMap googleMap;
+    private MapView mapView;
 
-    // public void attachMap(GoogleMap map) {
-    //     this.googleMap = map;
-    // }
+    public void attachMap(MapView mapView) {
+        this.mapView = mapView;
+    }
 
     public int getColorForShadeType(ShadeType shadeType) {
         switch (shadeType) {
@@ -35,33 +36,30 @@ public class ShadedMapOverlayManager {
     }
 
     public void renderShadedNetwork(List<ShadeSegment> segments) {
-        if (segments == null || segments.isEmpty()) return;
+        if (mapView == null || segments == null || segments.isEmpty()) return;
 
         for (ShadeSegment segment : segments) {
             int color = getColorForShadeType(segment.getShadeType());
             List<double[]> coords = segment.getPolylineCoords();
 
-            // TODO: Once GoogleMap SDK is added in Part C, draw polylines like this:
-            // if (googleMap != null && coords.size() >= 2) {
-            //     PolylineOptions options = new PolylineOptions()
-            //             .color(color)
-            //             .width(10f);
-            //     for (double[] latLng : coords) {
-            //         options.add(new LatLng(latLng[0], latLng[1]));
-            //     }
-            //     googleMap.addPolyline(options);
-            // }
-            @SuppressWarnings("unused")
-            int unusedColor = color;
-            @SuppressWarnings("unused")
-            int pointCount = coords.size();
+            if (coords.size() >= 2) {
+                List<GeoPoint> geoPoints = new ArrayList<>();
+                for (double[] latLng : coords) {
+                    geoPoints.add(new GeoPoint(latLng[0], latLng[1]));
+                }
+
+                Polyline line = new Polyline(mapView);
+                line.setPoints(geoPoints);
+                line.getOutlinePaint().setColor(color);
+                line.getOutlinePaint().setStrokeWidth(10f);
+                mapView.getOverlays().add(line);
+            }
         }
+        mapView.invalidate();
     }
 
     public void highlightActiveRoute(ShadedRoute route) {
         if (route == null || route.isEmpty()) return;
-
-        // TODO: Clear previous active route polyline and render highlighted route segments
-        // renderShadedNetwork(route.getSegments());
+        renderShadedNetwork(route.getSegments());
     }
 }

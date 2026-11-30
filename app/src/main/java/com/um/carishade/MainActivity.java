@@ -11,6 +11,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.um.carishade.data.CampusPathRepository;
+import com.um.carishade.logic.CampusMapBoundsConfig;
 import com.um.carishade.logic.RouteScoreCalculator;
 import com.um.carishade.logic.ShadedPathfinder;
 import com.um.carishade.model.CampusNode;
@@ -19,19 +20,29 @@ import com.um.carishade.model.ShadedRoute;
 import com.um.carishade.ui.NavigationOverlayFragment;
 import com.um.carishade.ui.ShadedMapOverlayManager;
 
+import org.osmdroid.config.Configuration;
+import org.osmdroid.views.MapView;
+
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TAG = "CariShade_PartD";
+    private static final String TAG = "CariShade_Map";
 
+    private MapView mapView;
     private CampusPathRepository pathRepository;
     private ShadedPathfinder shadedPathfinder;
     private ShadedMapOverlayManager overlayManager;
+    private List<ShadeSegment> allSegments;
+    private ShadedRoute bestRoute;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Required by osmdroid before inflating MapView so OpenStreetMap serves map tiles
+        Configuration.getInstance().setUserAgentValue(getPackageName());
+
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -40,46 +51,32 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
+        mapView = findViewById(R.id.map_view);
+        CampusMapBoundsConfig.applyCampusBoundaries(mapView);
+
         initPartDShadedRouting();
     }
 
     private void initPartDShadedRouting() {
-        // 1. Initialize SQLite repository & seed default KK8 -> KK10 -> FSKTM segments
         pathRepository = new CampusPathRepository(this);
-        List<ShadeSegment> allSegments = pathRepository.getSegments();
+        allSegments = pathRepository.getSegments();
 
-        // 2. Initialize score calculator & pathfinder
         RouteScoreCalculator calculator = new RouteScoreCalculator();
         shadedPathfinder = new ShadedPathfinder(calculator);
 
-        // 3. Prepare map overlay manager (ready to attach GoogleMap from Part C later)
         overlayManager = new ShadedMapOverlayManager();
+        overlayManager.attachMap(mapView);
         overlayManager.renderShadedNetwork(allSegments);
 
-        // 4. Test route calculation from KK8 to FSKTM under high UV conditions
         CampusNode origin = pathRepository.findNodeById("KK8");
         CampusNode destination = pathRepository.findNodeById("FSKTM");
 
         if (origin != null && destination != null) {
-            ShadedRoute bestRoute = shadedPathfinder.findOptimalShadedRoute(
+            bestRoute = shadedPathfinder.findOptimalShadedRoute(
                     origin, destination, allSegments, true
             );
             overlayManager.highlightActiveRoute(bestRoute);
 
-            Log.d(TAG, String.format(
-                    "Route %s -> %s: %.0fm, %d min, %.1f%% shaded",
-                    origin.getName(),
-                    destination.getName(),
-                    bestRoute.getTotalDistanceMeters(),
-                    bestRoute.getEstimatedWalkingMinutes(),
-                    bestRoute.getShadePercentage()
-            ));
-
-            for (String step : bestRoute.getTurnByTurnInstructions()) {
-                Log.d(TAG, "Step: " + step);
-            }
-
-            // 5. Attach NavigationOverlayFragment to R.id.nav_overlay_container in activity_main.xml
             NavigationOverlayFragment navFragment = NavigationOverlayFragment.newInstance(bestRoute);
             navFragment.setOnNavigationActionListener(new NavigationOverlayFragment.OnNavigationActionListener() {
                 @Override
@@ -89,7 +86,6 @@ public class MainActivity extends AppCompatActivity {
 
                 @Override
                 public void onStopNavigationClicked() {
-                    Log.d(TAG, "Navigation stopped by user");
                     View container = findViewById(R.id.nav_overlay_container);
                     if (container != null) {
                         container.setVisibility(View.GONE);
@@ -101,6 +97,22 @@ public class MainActivity extends AppCompatActivity {
                     .beginTransaction()
                     .replace(R.id.nav_overlay_container, navFragment)
                     .commit();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mapView != null) {
+            mapView.onResume();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mapView != null) {
+            mapView.onPause();
         }
     }
 }
