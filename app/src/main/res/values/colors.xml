@@ -2,4 +2,20 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Sage Minimalist Theme (Option 3) -->
+    <color name="sage_primary">#1F7A3E</color>
+    <color name="sage_primary_dark">#15572B</color>
+    <color name="sage_light_bg">#F2F7F4</color>
+    <color name="sage_soft_pill">#E1EFE6</color>
+    <color name="surface_white">#FFFFFF</color>
+    <color name="text_primary">#1E2923</color>
+    <color name="text_secondary">#5A6B60</color>
+
+    <!-- Status Badge Colors -->
+    <color name="status_reported_bg">#FEF3C7</color>
+    <color name="status_reported_text">#B45309</color>
+    <color name="status_progress_bg">#DBEAFE</color>
+    <color name="status_progress_text">#1D4ED8</color>
+    <color name="status_resolved_bg">#DCFCE7</color>
+    <color name="status_resolved_text">#15803D</color>
 </resources>
