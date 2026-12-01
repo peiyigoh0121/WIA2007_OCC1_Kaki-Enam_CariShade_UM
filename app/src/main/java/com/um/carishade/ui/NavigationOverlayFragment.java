@@ -1,20 +1,22 @@
 package com.um.carishade.ui;
 
+import android.graphics.Color;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.button.MaterialButton;
 import com.um.carishade.R;
+import com.um.carishade.model.ShadeSegment;
 import com.um.carishade.model.ShadedRoute;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,15 +27,17 @@ public class NavigationOverlayFragment extends Fragment {
         void onStopNavigationClicked();
     }
 
-    private ShadedRoute currentRoute;
-    private int currentStepIndex = 0;
     private OnNavigationActionListener actionListener;
+    private ShadedRoute currentRoute;
+    private final List<String> steps = new ArrayList<>();
+    private int currentStepIndex = 0;
 
     private TextView tvRouteSummary;
-    private TextView tvShadeBadge;
-    private TextView tvCurrentInstruction;
-    private Button btnNextStep;
-    private Button btnStopNav;
+    private TextView tvShadePercentage;
+    private TextView tvStepProgress;
+    private TextView tvInstruction;
+    private MaterialButton btnStop;
+    private MaterialButton btnNextStep;
 
     public static NavigationOverlayFragment newInstance(ShadedRoute route) {
         NavigationOverlayFragment fragment = new NavigationOverlayFragment();
@@ -41,14 +45,17 @@ public class NavigationOverlayFragment extends Fragment {
         return fragment;
     }
 
-    public void setOnNavigationActionListener(OnNavigationActionListener listener) {
-        this.actionListener = listener;
-    }
-
     public void setRoute(ShadedRoute route) {
         this.currentRoute = route;
         this.currentStepIndex = 0;
-        refreshUi();
+        rebuildStepsList(route);
+        if (isAdded() && getView() != null) {
+            bindRouteData();
+        }
+    }
+
+    public void setOnNavigationActionListener(OnNavigationActionListener listener) {
+        this.actionListener = listener;
     }
 
     @Nullable
@@ -56,59 +63,120 @@ public class NavigationOverlayFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_navigation_overlay, container, false);
-        tvRouteSummary = view.findViewById(R.id.tvRouteSummary);
-        tvShadeBadge = view.findViewById(R.id.tvShadeBadge);
-        tvCurrentInstruction = view.findViewById(R.id.tvCurrentInstruction);
-        btnNextStep = view.findViewById(R.id.btnNextStep);
-        btnStopNav = view.findViewById(R.id.btnStopNav);
-        refreshUi();
-        return view;
+        return inflater.inflate(R.layout.fragment_navigation_overlay, container, false);
     }
 
-    private void refreshUi() {
-        if (currentRoute == null || tvRouteSummary == null || tvShadeBadge == null || tvCurrentInstruction == null) {
-            return;
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        tvRouteSummary = view.findViewById(R.id.tv_route_summary);
+        tvShadePercentage = view.findViewById(R.id.tv_shade_percentage);
+        tvStepProgress = view.findViewById(R.id.tv_step_progress);
+        tvInstruction = view.findViewById(R.id.tv_instruction);
+        btnStop = view.findViewById(R.id.btn_stop);
+        btnNextStep = view.findViewById(R.id.btn_next_step);
+
+        if (steps.isEmpty() && currentRoute != null) {
+            rebuildStepsList(currentRoute);
         }
 
-        String summary = String.format(Locale.getDefault(),
-                "%d min • %.0f m total",
-                currentRoute.getEstimatedWalkingMinutes(),
-                currentRoute.getTotalDistanceMeters());
-        tvRouteSummary.setText(summary);
+        bindRouteData();
 
-        String shadeText = String.format(Locale.getDefault(),
-                "%.0f%% Shaded",
-                currentRoute.getShadePercentage());
-        tvShadeBadge.setText(shadeText);
-
-        List<String> steps = currentRoute.getTurnByTurnInstructions();
-        if (steps.isEmpty()) {
-            tvCurrentInstruction.setText("Select start and destination points on campus.");
-        } else {
-            int safeIndex = Math.min(currentStepIndex, steps.size() - 1);
-            String stepText = steps.get(safeIndex);
-            tvCurrentInstruction.setText(!TextUtils.isEmpty(stepText) ? stepText : "");
-        }
-
-        if (btnNextStep != null) {
-            btnNextStep.setOnClickListener(v -> {
-                if (!steps.isEmpty() && currentStepIndex < steps.size() - 1) {
-                    currentStepIndex++;
-                    refreshUi();
-                }
+        btnNextStep.setOnClickListener(v -> {
+            if (steps.isEmpty()) {
+                return;
+            }
+            if (currentStepIndex < steps.size() - 1) {
+                currentStepIndex++;
+                bindStepData();
                 if (actionListener != null) {
                     actionListener.onNextStepClicked(currentStepIndex);
                 }
-            });
-        }
-
-        if (btnStopNav != null) {
-            btnStopNav.setOnClickListener(v -> {
+            } else {
                 if (actionListener != null) {
                     actionListener.onStopNavigationClicked();
                 }
-            });
+            }
+        });
+
+        btnStop.setOnClickListener(v -> {
+            if (actionListener != null) {
+                actionListener.onStopNavigationClicked();
+            }
+        });
+    }
+
+    private void rebuildStepsList(ShadedRoute route) {
+        steps.clear();
+        if (route == null) {
+            return;
         }
+        List<String> instructions = route.getTurnByTurnInstructions();
+        if (instructions != null && !instructions.isEmpty()) {
+            steps.addAll(instructions);
+        } else if (route.getSegments() != null) {
+            for (ShadeSegment seg : route.getSegments()) {
+                if (seg.getInstructionText() != null && !seg.getInstructionText().trim().isEmpty()) {
+                    steps.add(seg.getInstructionText());
+                }
+            }
+        }
+        if (steps.isEmpty() && route.getDestination() != null) {
+            steps.add("Arrive at " + route.getDestination().getName());
+        }
+    }
+
+    private void bindRouteData() {
+        if (tvRouteSummary == null || tvShadePercentage == null) {
+            return;
+        }
+
+        if (currentRoute == null || currentRoute.isEmpty()) {
+            tvRouteSummary.setText("0 min · 0 m total");
+            tvShadePercentage.setText("0% Shaded");
+            bindStepData();
+            return;
+        }
+
+        int minutes = currentRoute.getEstimatedWalkingMinutes();
+        int meters = (int) Math.round(currentRoute.getTotalDistanceMeters());
+        int shadePct = (int) Math.round(currentRoute.getShadePercentage());
+
+        tvRouteSummary.setText(String.format(Locale.US, "%d min · %d m total", minutes, meters));
+        tvShadePercentage.setText(String.format(Locale.US, "%d%% Shaded", shadePct));
+
+        if (shadePct >= 75) {
+            tvShadePercentage.setBackgroundColor(Color.parseColor("#E8F5E9"));
+            tvShadePercentage.setTextColor(Color.parseColor("#2E7D32"));
+        } else if (shadePct >= 40) {
+            tvShadePercentage.setBackgroundColor(Color.parseColor("#FFF8E1"));
+            tvShadePercentage.setTextColor(Color.parseColor("#F57F17"));
+        } else {
+            tvShadePercentage.setBackgroundColor(Color.parseColor("#FFF3E0"));
+            tvShadePercentage.setTextColor(Color.parseColor("#EF6C00"));
+        }
+
+        bindStepData();
+    }
+
+    private void bindStepData() {
+        if (tvStepProgress == null || tvInstruction == null || btnNextStep == null) {
+            return;
+        }
+
+        if (steps.isEmpty()) {
+            tvStepProgress.setText("No steps available");
+            tvInstruction.setText("No shaded route found.");
+            btnNextStep.setText("Next Step");
+            return;
+        }
+
+        tvStepProgress.setText(String.format(Locale.US, "Step %d of %d",
+                currentStepIndex + 1, steps.size()));
+        tvInstruction.setText(steps.get(currentStepIndex));
+
+        boolean isLastStep = (currentStepIndex >= steps.size() - 1);
+        btnNextStep.setText(isLastStep ? "Finish" : "Next Step");
     }
 }
