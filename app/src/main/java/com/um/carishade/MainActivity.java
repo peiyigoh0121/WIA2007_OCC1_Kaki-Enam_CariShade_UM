@@ -11,18 +11,25 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.um.carishade.data.CampusPathRepository;
+import com.um.carishade.data.CoolShelterDatabaseHelper;
 import com.um.carishade.logic.CampusMapBoundsConfig;
 import com.um.carishade.logic.RouteScoreCalculator;
 import com.um.carishade.logic.ShadedPathfinder;
 import com.um.carishade.model.CampusNode;
+import com.um.carishade.model.CoolShelter;
 import com.um.carishade.model.ShadeSegment;
 import com.um.carishade.model.ShadedRoute;
+import com.um.carishade.ui.CoolShelterOverlayManager;
 import com.um.carishade.ui.NavigationOverlayFragment;
 import com.um.carishade.ui.ShadedMapOverlayManager;
+import com.um.carishade.ui.ShelterDetailsBottomSheet;
 
 import org.osmdroid.config.Configuration;
+import org.osmdroid.util.BoundingBox;
+import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
@@ -35,6 +42,8 @@ public class MainActivity extends AppCompatActivity {
     private ShadedMapOverlayManager overlayManager;
     private List<ShadeSegment> allSegments;
     private ShadedRoute bestRoute;
+    private CoolShelterDatabaseHelper shelterDbHelper;
+    private CoolShelterOverlayManager shelterOverlayManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,8 +64,20 @@ public class MainActivity extends AppCompatActivity {
         CampusMapBoundsConfig.applyCampusBoundaries(mapView);
 
         initPartDShadedRouting();
-    }
+        initCoolShelters();
 
+    }
+    private void initCoolShelters() {
+        shelterDbHelper = new CoolShelterDatabaseHelper(this);
+        List<CoolShelter> shelters = shelterDbHelper.getAllShelters();
+
+        shelterOverlayManager = new CoolShelterOverlayManager(this, mapView);
+        shelterOverlayManager.setOnShelterMarkerClickListener(shelterId -> {
+            ShelterDetailsBottomSheet bottomSheet = ShelterDetailsBottomSheet.newInstance(shelterId);
+            bottomSheet.show(getSupportFragmentManager(), "ShelterDetailsBottomSheet");
+        });
+        shelterOverlayManager.renderShelters(shelters);
+    }
     private void initPartDShadedRouting() {
         pathRepository = new CampusPathRepository(this);
         allSegments = pathRepository.getSegments();
@@ -76,6 +97,7 @@ public class MainActivity extends AppCompatActivity {
                     origin, destination, allSegments, true
             );
             overlayManager.highlightActiveRoute(bestRoute);
+            frameRouteInView(bestRoute);
 
             NavigationOverlayFragment navFragment = NavigationOverlayFragment.newInstance(bestRoute);
             navFragment.setOnNavigationActionListener(new NavigationOverlayFragment.OnNavigationActionListener() {
@@ -97,6 +119,37 @@ public class MainActivity extends AppCompatActivity {
                     .beginTransaction()
                     .replace(R.id.nav_overlay_container, navFragment)
                     .commit();
+        }
+    }
+
+    private void frameRouteInView(ShadedRoute route) {
+        if (route == null || route.getSegments() == null || route.getSegments().isEmpty()) {
+            return;
+        }
+
+        List<GeoPoint> routePoints = new ArrayList<>();
+        for (ShadeSegment segment : route.getSegments()) {
+            if (segment.getStartNode() != null) {
+                routePoints.add(new GeoPoint(
+                        segment.getStartNode().getLatitude(),
+                        segment.getStartNode().getLongitude()
+                ));
+            }
+            if (segment.getEndNode() != null) {
+                routePoints.add(new GeoPoint(
+                        segment.getEndNode().getLatitude(),
+                        segment.getEndNode().getLongitude()
+                ));
+            }
+        }
+
+        if (!routePoints.isEmpty()) {
+            BoundingBox routeBounds = BoundingBox.fromGeoPoints(routePoints);
+            mapView.post(() -> {
+                mapView.zoomToBoundingBox(routeBounds, true, 140);
+                // Slight southward shift so the route sits cleanly above the bottom card
+                mapView.getController().scrollBy(0, 120);
+            });
         }
     }
 
