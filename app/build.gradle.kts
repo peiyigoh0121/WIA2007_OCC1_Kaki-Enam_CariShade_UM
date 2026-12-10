@@ -35,11 +35,16 @@ android {
     }
 }
 
+
 dependencies {
     implementation(libs.activity.ktx)
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)
     implementation(libs.material)
+
+    // Part B - Background UV safety notifications
+    implementation("androidx.work:work-runtime:2.11.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
