@@ -7,6 +7,7 @@
     android:layout_height="match_parent"
     tools:context=".MainActivity">
 
+    <!-- Background Campus Map -->
     <org.osmdroid.views.MapView
         android:id="@+id/map_view"
         android:layout_width="0dp"
@@ -16,6 +17,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- FrameLayout Container for Navigation Overlay -->
     <FrameLayout
         android:id="@+id/nav_overlay_container"
         android:layout_width="0dp"
@@ -23,5 +25,33 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Part F: Floating Action Button to Open AI Chatroom (Placed above bottom overlay container) -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_ai_chat"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:src="@android:drawable/stat_notify_chat"
+        android:contentDescription="AI Chatbot Companion"
+        app:backgroundTint="#2E7D32"
+        app:tint="#FFFFFF"
+        app:layout_constraintBottom_toTopOf="@id/nav_overlay_container"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Part F: Floating Action Button to Manage Timetable (Placed above AI Chat Button) -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_timetable"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="12dp"
+        android:src="@android:drawable/ic_menu_my_calendar"
+        android:contentDescription="Manage Timetable"
+        app:backgroundTint="#1976D2"
+        app:tint="#FFFFFF"
+        app:layout_constraintBottom_toTopOf="@id/fab_ai_chat"
+        app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

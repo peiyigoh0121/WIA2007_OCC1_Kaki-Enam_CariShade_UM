@@ -35,6 +35,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <activity
+            android:name=".ui.AIChatActivity"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ui.TimetableActivity"
+            android:parentActivityName=".MainActivity" />
+
     </application>
 
 </manifest>

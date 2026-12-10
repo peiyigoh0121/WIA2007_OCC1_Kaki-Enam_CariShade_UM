@@ -5,8 +5,11 @@ import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -14,6 +17,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -53,15 +57,16 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.um.carishade.data.CampusPathRepository;
 import com.um.carishade.data.CoolShelterDatabaseHelper;
+import com.um.carishade.data.DatabaseHelper;
 import com.um.carishade.data.RoutePhotoDatabaseHelper;
 import com.um.carishade.logic.CampusMapBoundsConfig;
 import com.um.carishade.logic.RouteScoreCalculator;
@@ -70,11 +75,13 @@ import com.um.carishade.model.CampusNode;
 import com.um.carishade.model.CoolShelter;
 import com.um.carishade.model.ShadeSegment;
 import com.um.carishade.model.ShadedRoute;
+import com.um.carishade.ui.AIChatActivity;
 import com.um.carishade.ui.CoolShelterOverlayManager;
 import com.um.carishade.ui.FsktmIndoor3DViewerDialog;
 import com.um.carishade.ui.NavigationOverlayFragment;
 import com.um.carishade.ui.ShadedMapOverlayManager;
 import com.um.carishade.ui.ShelterDetailsBottomSheet;
+import com.um.carishade.ui.TimetableActivity;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.util.GeoPoint;
@@ -228,6 +235,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         previewRoute("KK10_BUS_STOP", "FSKTM_STUDENT_CENTRE", false, true);
         autoLocateAndSetOrigin(false);
+
+        // ==========================================================
+        // PART F: Bind Floating Action Buttons for AI Chat & Timetable
+        // ==========================================================
+        FloatingActionButton fabAiChat = findViewById(R.id.fab_ai_chat);
+        if (fabAiChat != null) {
+            fabAiChat.setOnClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, AIChatActivity.class);
+                startActivity(intent);
+            });
+        }
+
+        FloatingActionButton fabTimetable = findViewById(R.id.fab_timetable);
+        if (fabTimetable != null) {
+            fabTimetable.setOnClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, TimetableActivity.class);
+                startActivity(intent);
+            });
+        }
     }
 
     private void applyMapSetup() {
@@ -669,10 +695,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         return bestIdx;
     }
 
-    /**
-     * Stitches route segments into a clean, non-backtracking polyline so "Most Shaded"
-     * never draws doubled-back spurs or overlapping lines.
-     */
     private List<GeoPoint> extractCanonicalPathPoints(ShadedRoute route) {
         List<GeoPoint> raw = new ArrayList<>();
         if (route == null || route.isEmpty()) {
@@ -724,7 +746,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             GeoPoint existing = list.get(i);
             if (distanceMeters(existing.getLatitude(), existing.getLongitude(),
                     pt.getLatitude(), pt.getLongitude()) < 2.0) {
-                // Prune any dead-end spur/loop between i and the end
                 if (i + 1 < list.size()) {
                     list.subList(i + 1, list.size()).clear();
                 }
@@ -1413,12 +1434,64 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         liveRowParams.topMargin = dp(6);
         liveRow.setLayoutParams(liveRowParams);
 
+        // ====================================================================
+        // 🌟 Part F Quality-Of-Life Upgrade: Advanced Telemetry Design as a Material Card
+        // ====================================================================
         tvLiveTelemetry = new TextView(this);
-        tvLiveTelemetry.setText("Ready · Tap Start to begin live steps");
-        tvLiveTelemetry.setTextColor(THEME_GREEN);
+        tvLiveTelemetry.setText(" Ready · Tap Start to begin live steps");
+        tvLiveTelemetry.setTextColor(Color.parseColor("#1B5E20")); // Deep forest green
         tvLiveTelemetry.setTextSize(12f);
         tvLiveTelemetry.setTypeface(null, Typeface.BOLD);
-        tvLiveTelemetry.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tvLiveTelemetry.setGravity(Gravity.CENTER_VERTICAL);
+        tvLiveTelemetry.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+        // Rounded mint background with nice border stroke
+        GradientDrawable telemetryBg = new GradientDrawable();
+        telemetryBg.setShape(GradientDrawable.RECTANGLE);
+        telemetryBg.setCornerRadius(dp(12));
+        telemetryBg.setColor(Color.parseColor("#E8F5E9")); // Light mint green
+        telemetryBg.setStroke(dp(2), Color.parseColor("#81C784")); // Grass green border
+        tvLiveTelemetry.setBackground(telemetryBg);
+
+        LinearLayout.LayoutParams telemetryParams = new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+        );
+        telemetryParams.setMargins(0, dp(4), dp(8), dp(4));
+        tvLiveTelemetry.setLayoutParams(telemetryParams);
+
+        // Click Banner listener: instantly fetches target, switches maps nodes & opens Part D navigation
+        tvLiveTelemetry.setOnClickListener(v -> {
+            try {
+                DatabaseHelper dbHelper = new DatabaseHelper(this);
+                List<com.um.carishade.model.CourseClass> classes = dbHelper.getAllClasses();
+                if (classes != null && !classes.isEmpty()) {
+                    com.um.carishade.model.CourseClass next = classes.get(0);
+
+                    int matchedDestIndex = resolveDestinationIndex(next.getLocation());
+                    if (spinnerDestination != null) {
+                        ignoreSpinnerUntilMs = System.currentTimeMillis() + 400L;
+                        spinnerDestination.setSelection(matchedDestIndex);
+                        refreshLocationSpinnerColors();
+                    }
+
+                    preferShaded = true;
+                    if (btnModeToggle != null) {
+                        btnModeToggle.setText("🌿 Most Shaded");
+                    }
+
+                    triggerPreviewFromSpinners(false, true);
+                    startLiveNavigation();
+
+                    Toast.makeText(this, "🧭 Heading to " + next.getSubjectCode() + " @ " + next.getLocation(), Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "No saved courses found. Please add a class in the Timetable first!", Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Banner navigation click failed", e);
+            }
+        });
         liveRow.addView(tvLiveTelemetry);
 
         btnSimStep = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -1603,7 +1676,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             File dir = getPhotoStorageDir();
             String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
             pendingCameraFile = new File(dir, "route_photo_" + ts + ".jpg");
-            pendingCameraUri = FileProvider.getUriForFile(
+            pendingCameraUri = androidx.core.content.FileProvider.getUriForFile(
                     this,
                     getPackageName() + ".fileprovider",
                     pendingCameraFile
@@ -2092,6 +2165,130 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         startLocationUpdates();
         autoLocateAndSetOrigin(false);
         registerStepListeners();
+
+        // Check if user tapped a specific class card's navigation shortcut
+        if (!checkPendingTimetableNavigation()) {
+            syncNextClassWithMapBanner();
+        }
+    }
+
+    /**
+     * Checks SharedPreferences for a pending navigation request from TimetableActivity,
+     * selects the matching Part D destination node on the map, and starts live shaded navigation.
+     */
+    private boolean checkPendingTimetableNavigation() {
+        SharedPreferences prefs = getSharedPreferences("CariShadePrefs", MODE_PRIVATE);
+        String targetLocation = prefs.getString("pending_nav_location", null);
+        String targetCourse = prefs.getString("pending_nav_course", null);
+
+        if (targetLocation == null || targetLocation.trim().isEmpty()) {
+            return false;
+        }
+
+        prefs.edit()
+                .remove("pending_nav_location")
+                .remove("pending_nav_course")
+                .apply();
+
+        if (spinnerDestination == null || locationIds.isEmpty()) {
+            return false;
+        }
+
+        int matchedDestIndex = resolveDestinationIndex(targetLocation);
+
+        if (spinnerOrigin != null && spinnerOrigin.getSelectedItemPosition() == matchedDestIndex && locationIds.size() > 1) {
+            int fallbackOrigin = (matchedDestIndex == 3) ? 0 : 3;
+            ignoreSpinnerUntilMs = System.currentTimeMillis() + 400L;
+            spinnerOrigin.setSelection(fallbackOrigin);
+        }
+
+        preferShaded = true;
+        if (btnModeToggle != null) {
+            btnModeToggle.setText("🌿 Most Shaded");
+        }
+
+        ignoreSpinnerUntilMs = System.currentTimeMillis() + 400L;
+        spinnerDestination.setSelection(matchedDestIndex);
+        refreshLocationSpinnerColors();
+
+        triggerPreviewFromSpinners(false, true);
+        startLiveNavigation();
+
+        String courseTag = (targetCourse != null && !targetCourse.isEmpty()) ? targetCourse + " @ " : "";
+        Toast.makeText(this, "🧭 Shaded Navigation started for " + courseTag + locationLabels.get(matchedDestIndex), Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    /**
+     * Reads the student's next class from Part F SQLite database and displays a smart hint
+     * on Part D's top map telemetry bar when not actively navigating.
+     */
+    private void syncNextClassWithMapBanner() {
+        if (isNavigating || tvLiveTelemetry == null) {
+            return;
+        }
+        try {
+            DatabaseHelper dbHelper = new DatabaseHelper(this);
+            SQLiteDatabase db = dbHelper.getReadableDatabase();
+            Cursor cursor = db.rawQuery("SELECT " + DatabaseHelper.COLUMN_SUBJECT_CODE + ", "
+                    + DatabaseHelper.COLUMN_START_TIME + " FROM " + DatabaseHelper.TABLE_TIMETABLE
+                    + " WHERE " + DatabaseHelper.COLUMN_IS_ACTIVE + "=1 ORDER BY "
+                    + DatabaseHelper.COLUMN_DAY_OF_WEEK + " ASC, " + DatabaseHelper.COLUMN_START_TIME + " ASC LIMIT 1", null);
+
+            if (cursor != null && cursor.moveToFirst()) {
+                String code = cursor.getString(0);
+                String start = cursor.getString(1);
+                double dist = (bestRoute != null) ? bestRoute.getTotalDistanceMeters() : 320.0;
+
+                // Beautifully designed dynamic AI prefix inside the soft-green container
+                tvLiveTelemetry.setText(String.format(Locale.US,
+                        "Next Class %s (%s) · Shaded %.0f m · Tap to Go!",
+                        code, start, dist));
+            } else {
+                tvLiveTelemetry.setText(" Ready · Tap Start to begin live steps");
+            }
+            if (cursor != null) {
+                cursor.close();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Maps any selected or custom-typed classroom string to Part D's registered campus node index.
+     */
+    private int resolveDestinationIndex(String rawLocation) {
+        String query = rawLocation.trim().toLowerCase(Locale.US);
+
+        for (int i = 0; i < locationIds.size(); i++) {
+            String id = locationIds.get(i).toLowerCase(Locale.US);
+            String label = locationLabels.get(i).toLowerCase(Locale.US);
+            if (label.equals(query) || id.equals(query) || label.contains(query) || query.contains(label)) {
+                return i;
+            }
+        }
+
+        if (query.contains("micro") || query.contains("mm1") || query.contains("mm2") || query.contains("lab")) {
+            return Math.max(0, locationIds.indexOf("FSKTM_MICRO_LAB"));
+        }
+        if (query.contains("surau")) {
+            return Math.max(0, locationIds.indexOf("FSKTM_SURAU"));
+        }
+        if (query.contains("cube") || query.contains("block a") || query.contains("dk1") || query.contains("dk2")) {
+            return Math.max(0, locationIds.indexOf("FSKTM_THE_CUBE"));
+        }
+        if (query.contains("back door")) {
+            return Math.max(0, locationIds.indexOf("FSKTM_BLOCK_B_BACK"));
+        }
+        if (query.contains("kk8")) {
+            return Math.max(0, locationIds.indexOf("KK8"));
+        }
+        if (query.contains("kk10")) {
+            return Math.max(0, locationIds.indexOf("KK10_BUS_STOP"));
+        }
+
+        int defaultIdx = locationIds.indexOf("FSKTM_STUDENT_CENTRE");
+        return defaultIdx >= 0 ? defaultIdx : 0;
     }
 
     @Override
