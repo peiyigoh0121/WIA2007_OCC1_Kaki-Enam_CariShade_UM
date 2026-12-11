@@ -1,5 +1,6 @@
 package com.um.carishade.ui;
 
+import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
@@ -7,6 +8,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
@@ -22,12 +24,17 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.um.carishade.R;
 import com.um.carishade.data.DatabaseHelper;
 import com.um.carishade.model.CourseClass;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -38,7 +45,7 @@ public class TimetableActivity extends AppCompatActivity {
     private EditText editCourseCode, editCourseName, editStartTime, editEndTime;
     private AutoCompleteTextView autoLocation;
     private Spinner spinnerDay;
-    private Button buttonSave, btnBackTimetable;
+    private Button buttonSave, btnBackTimetable, btnUploadCsv;
     private LinearLayout layoutSavedClasses, layoutDayFilters;
     private TextView tvAiScheduleAdvice, tvUvBadge;
     private DatabaseHelper dbHelper;
@@ -49,6 +56,7 @@ public class TimetableActivity extends AppCompatActivity {
     private final String[] daysArray = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"};
     private final String[] filterLabels = {"All Days", "Mon", "Tue", "Wed", "Thu", "Fri"};
 
+    // Exact FSKTM Classrooms
     private final String[] locationOptions = {
             "FSKTM Block A · CCNA Lab",
             "FSKTM Block A · BK1",
@@ -58,6 +66,14 @@ public class TimetableActivity extends AppCompatActivity {
             "FSKTM Block B · Micro Lab 4 (MM4)",
             "FSKTM DK1", "FSKTM DK2"
     };
+
+    // Native File Picker Launcher for uploading CSV/TXT timetable files into SQLite
+    private final ActivityResultLauncher<String> uploadTimetableLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    parseAndImportCsvStream(uri);
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,6 +99,9 @@ public class TimetableActivity extends AppCompatActivity {
         tvAiScheduleAdvice = findViewById(R.id.tv_ai_schedule_advice);
         tvUvBadge = findViewById(R.id.tv_uv_badge);
 
+        // Dynamically inject the "📁 UPLOAD CSV" button next to the Save button
+        injectUploadTimetableButton();
+
         ArrayAdapter<String> dayAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, daysArray);
         dayAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerDay.setAdapter(dayAdapter);
@@ -101,6 +120,196 @@ public class TimetableActivity extends AppCompatActivity {
 
         buildDayFilterChips();
         loadSavedClasses();
+    }
+
+    /**
+     * Dynamically places an "📁 UPLOAD CSV" button right beside the Save button without requiring XML edits.
+     */
+    private void injectUploadTimetableButton() {
+        if (buttonSave == null || !(buttonSave.getParent() instanceof ViewGroup)) {
+            return;
+        }
+        try {
+            ViewGroup parent = (ViewGroup) buttonSave.getParent();
+            int index = parent.indexOfChild(buttonSave);
+
+            LinearLayout actionRow = new LinearLayout(this);
+            actionRow.setOrientation(LinearLayout.HORIZONTAL);
+            actionRow.setGravity(Gravity.CENTER_VERTICAL);
+            actionRow.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+
+            parent.removeView(buttonSave);
+
+            LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(0, dp(48), 1.3f);
+            saveLp.setMargins(0, 0, dp(8), 0);
+            buttonSave.setLayoutParams(saveLp);
+            buttonSave.setText("💾 SAVE COURSE");
+            buttonSave.setTextSize(12f);
+            actionRow.addView(buttonSave);
+
+            btnUploadCsv = new Button(this);
+            btnUploadCsv.setText("📁 UPLOAD CSV");
+            btnUploadCsv.setTextSize(12f);
+            btnUploadCsv.setTypeface(null, Typeface.BOLD);
+            btnUploadCsv.setTextColor(Color.WHITE);
+            btnUploadCsv.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#1565C0")));
+            LinearLayout.LayoutParams uploadLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+            btnUploadCsv.setLayoutParams(uploadLp);
+            btnUploadCsv.setOnClickListener(v -> showUploadTimetableDialog());
+
+            actionRow.addView(btnUploadCsv);
+            parent.addView(actionRow, index);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Displays an upload dialog allowing users to either select a CSV/TXT file from phone storage
+     * or paste CSV lines directly into the parser to store in SQLite.
+     */
+    private void showUploadTimetableDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("📁 Upload Weekly Timetable to SQLite");
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(dp(20), dp(12), dp(20), dp(4));
+
+        TextView tvGuide = new TextView(this);
+        String guideHtml = "Select a <b>.csv</b> or <b>.txt</b> file from your device, or paste your timetable lines below.<br><br>"
+                + "<font color='#1B5E20'><b>Format per line:</b></font><br>"
+                + "<font color='#4B5563'><i>Code, Name, Day(1-5 or Mon-Fri), Start, End, Room</i></font>";
+        tvGuide.setText(fromHtml(guideHtml));
+        tvGuide.setTextSize(12.5f);
+        tvGuide.setLineSpacing(4f, 1.2f);
+        container.addView(tvGuide);
+
+        final EditText inputCsv = new EditText(this);
+        inputCsv.setHint("WIA2007, Mobile App Dev, Monday, 09:00, 11:00, FSKTM Block A · Micro Lab 1 (MM1)\n"
+                + "WIA2002, Software Modeling, Wednesday, 14:00, 16:00, FSKTM DK1");
+        inputCsv.setMinLines(4);
+        inputCsv.setGravity(Gravity.TOP | Gravity.START);
+        inputCsv.setTextSize(12f);
+        inputCsv.setBackgroundColor(Color.parseColor("#F3F4F6"));
+        inputCsv.setPadding(dp(10), dp(10), dp(10), dp(10));
+
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        inputLp.setMargins(0, dp(12), 0, dp(4));
+        inputCsv.setLayoutParams(inputLp);
+        container.addView(inputCsv);
+
+        builder.setView(container);
+
+        // Option 1: Pick a CSV / TXT file from phone storage
+        builder.setNeutralButton("📂 Pick File (.CSV/.TXT)", (dialog, which) -> {
+            try {
+                uploadTimetableLauncher.launch("*/*");
+            } catch (Exception e) {
+                Toast.makeText(this, "Unable to open file picker", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // Option 2: Parse & Upload the pasted CSV lines (or load from assets if left blank)
+        builder.setPositiveButton("Upload to SQLite", (dialog, which) -> {
+            String rawText = inputCsv.getText().toString().trim();
+            if (rawText.isEmpty()) {
+                loadSampleFromAssets();
+            } else {
+                int count = parseAndSaveCsvLines(rawText.split("\n"));
+                if (count > 0) {
+                    Toast.makeText(this, "✅ Uploaded " + count + " course(s) into SQLite!", Toast.LENGTH_LONG).show();
+                    selectedFilterDay = 0;
+                    buildDayFilterChips();
+                    loadSavedClasses();
+                } else {
+                    Toast.makeText(this, "⚠️ Invalid format. Please follow: Code, Name, Day, Start, End, Room", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
+    }
+
+    /**
+     * Reads a selected CSV or TXT file from device storage and batch-inserts rows into SQLite.
+     */
+    private void parseAndImportCsvStream(Uri fileUri) {
+        List<String> lines = new ArrayList<>();
+        try (InputStream is = getContentResolver().openInputStream(fileUri);
+             BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lines.add(line);
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "❌ Error reading file: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        int imported = parseAndSaveCsvLines(lines.toArray(new String[0]));
+        if (imported > 0) {
+            Toast.makeText(this, "✅ Successfully uploaded " + imported + " course(s) from file into SQLite!", Toast.LENGTH_LONG).show();
+            selectedFilterDay = 0;
+            buildDayFilterChips();
+            loadSavedClasses();
+        } else {
+            Toast.makeText(this, "⚠️ No valid courses found in the selected file.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * Parses an array of CSV lines and saves valid courses into SQLite.
+     */
+    private int parseAndSaveCsvLines(String[] lines) {
+        int importedCount = 0;
+        for (String rawLine : lines) {
+            if (rawLine == null) continue;
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#")
+                    || line.toLowerCase(Locale.US).startsWith("coursecode")
+                    || line.toLowerCase(Locale.US).startsWith("code,")) {
+                continue;
+            }
+
+            String[] parts = line.split(",");
+            if (parts.length >= 6) {
+                String code = parts[0].trim();
+                String name = parts[1].trim();
+                int dayIndex = parseDayString(parts[2].trim());
+                String start = parts[3].trim();
+                String end = parts[4].trim();
+                String location = parts[5].trim();
+
+                if (!code.isEmpty() && !name.isEmpty() && !start.isEmpty() && !end.isEmpty() && !location.isEmpty()) {
+                    if (dbHelper.insertClass(code, name, dayIndex, start, end, location)) {
+                        importedCount++;
+                    }
+                }
+            }
+        }
+        return importedCount;
+    }
+
+    private int parseDayString(String dayStr) {
+        try {
+            int d = Integer.parseInt(dayStr);
+            if (d >= 1 && d <= 5) return d;
+        } catch (Exception ignored) {
+        }
+        String lower = dayStr.toLowerCase(Locale.US);
+        if (lower.contains("mon")) return 1;
+        if (lower.contains("tue")) return 2;
+        if (lower.contains("wed")) return 3;
+        if (lower.contains("thu")) return 4;
+        if (lower.contains("fri")) return 5;
+        return 1;
     }
 
     @Override
@@ -184,7 +393,7 @@ public class TimetableActivity extends AppCompatActivity {
         int dayPos = Math.max(0, Math.min(4, course.getDayOfWeek() - 1));
         spinnerDay.setSelection(dayPos);
 
-        buttonSave.setText("UPDATE COURSE (" + course.getSubjectCode() + ")");
+        buttonSave.setText("🔄 UPDATE (" + course.getSubjectCode() + ")");
         buttonSave.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#EF6C00")));
 
         editCourseCode.requestFocus();
@@ -198,7 +407,7 @@ public class TimetableActivity extends AppCompatActivity {
         editStartTime.setText("");
         editEndTime.setText("");
         autoLocation.setText("");
-        buttonSave.setText("SAVE COURSE");
+        buttonSave.setText("💾 SAVE COURSE");
         buttonSave.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#2E7D32")));
     }
 
@@ -308,14 +517,13 @@ public class TimetableActivity extends AppCompatActivity {
     }
 
     /**
-     * 🌟 UPGRADED: Transforms plain AI recommendations into structured, high-contrast, multi-colored HTML text!
+     * Transforms plain AI recommendations into structured, high-contrast, multi-colored HTML text.
      */
     private CharSequence buildRichFormattedAdvice(CourseClass nextClass, double uv, double temp) {
         if (nextClass == null) {
-            return fromHtml("<font color='#6B7280'>No classes scheduled yet. Add your first course below so the AI Optimizer can calculate shaded routes and departure reminders!</font>");
+            return fromHtml("<font color='#6B7280'>No classes scheduled yet. Add a class or tap <b>📁 UPLOAD CSV</b> below so the AI Optimizer can calculate shaded routes!</font>");
         }
 
-        // Calculate realistic metrics
         double routeMeters = 320.0;
         int estimatedSteps = (int) Math.round(routeMeters / 0.75);
         int leadMins = (uv >= 6.0 || temp >= 32.0) ? 15 : 10;
@@ -323,42 +531,37 @@ public class TimetableActivity extends AppCompatActivity {
 
         StringBuilder sb = new StringBuilder();
 
-        // 1. Next Class Line (Bold Dark Green code + Grey Course Name)
-        sb.append("<font color='#111827'><b>Next Class:</b></font> ")
+        sb.append("<font color='#111827'><b>📌 Next Class:</b></font> ")
                 .append("<font color='#1B5E20'><b>").append(nextClass.getSubjectCode()).append("</b></font>")
                 .append(" <font color='#4B5563'>(").append(nextClass.getSubjectName()).append(")</font><br>");
 
-        // 2. Time & Location Line (Bold Time + Deep Blue Room)
-        sb.append("<font color='#111827'><b>Class Time:</b></font> ")
+        sb.append("<font color='#111827'><b>🕒 Class Time:</b></font> ")
                 .append("<font color='#111827'><b>").append(nextClass.getStartTime()).append("</b></font>")
                 .append(" &nbsp;&nbsp;|&nbsp;&nbsp; <font color='#111827'><b>📍 Location:</b></font> ")
                 .append("<font color='#1565C0'><b>").append(nextClass.getLocation()).append("</b></font><br>");
 
-        // 3. Shaded Route Distance Line (Bold Green distance)
-        sb.append("<font color='#111827'><b>Shaded Route:</b></font> ")
+        sb.append("<font color='#111827'><b>🌿 Part D Shaded Route:</b></font> ")
                 .append("<font color='#2E7D32'><b>").append(String.format(Locale.US, "%.0f m", routeMeters)).append("</b></font>")
                 .append(" <font color='#4B5563'>(~").append(estimatedSteps).append(" steps, 3 shaded legs via Covered Walkway)</font><br>");
 
-        // 4. Recommended Departure Line (Highlight in Burnt Orange #D84315)
-        sb.append("<font color='#111827'><b>Recommended Departure:</b></font> ")
+        sb.append("<font color='#111827'><b>⏰ Recommended Departure:</b></font> ")
                 .append("<font color='#D84315'><b>").append(depTime).append("</b></font>")
                 .append(" <font color='#D84315'><b>(").append(leadMins).append(" mins early)</b></font><br><br>");
 
-        // 5. Dynamic Weather Alert Section (Red or Orange Alert with clear bold callout)
         if (uv >= 6.0) {
-            sb.append("<font color='#C62828'><b>[EXTREME UV ALERT: ").append(String.format(Locale.US, "%.1f", uv))
+            sb.append("<font color='#C62828'><b>🥵 [EXTREME UV ALERT: ").append(String.format(Locale.US, "%.1f", uv))
                     .append(" | ").append(String.format(Locale.US, "%.1f°C", temp)).append("]</b></font><br>")
                     .append("<font color='#1B5E20'><b>💡 AI Optimizer:</b></font> ")
                     .append("<font color='#1F2937'>Leave by </font><b><font color='#D84315'>").append(depTime).append("</font></b>")
                     .append("<font color='#1F2937'> and tap '<b>GO</b>' on your class card to launch the '<b>🌿 Most Shaded</b>' path via FSKTM AC corridors!</font>");
         } else if (temp > 32.0) {
-            sb.append("<font color='#E65100'><b>[HIGH HEAT: ").append(String.format(Locale.US, "%.1f°C", temp))
+            sb.append("<font color='#E65100'><b>☀️ [HIGH HEAT: ").append(String.format(Locale.US, "%.1f°C", temp))
                     .append(" | UV: ").append(String.format(Locale.US, "%.1f", uv)).append("]</b></font><br>")
                     .append("<font color='#1B5E20'><b>💡 AI Optimizer:</b></font> ")
                     .append("<font color='#1F2937'>Depart around </font><b><font color='#D84315'>").append(depTime).append("</font></b>")
                     .append("<font color='#1F2937'> at a relaxed pace along covered walkways and keep water handy.</font>");
         } else {
-            sb.append("<font color='#2E7D32'><b>[COMFORTABLE WEATHER: ").append(String.format(Locale.US, "%.1f°C", temp))
+            sb.append("<font color='#2E7D32'><b>🌤️ [COMFORTABLE WEATHER: ").append(String.format(Locale.US, "%.1f°C", temp))
                     .append(" | UV: ").append(String.format(Locale.US, "%.1f", uv)).append("]</b></font><br>")
                     .append("<font color='#1B5E20'><b>💡 AI Optimizer:</b></font> ")
                     .append("<font color='#1F2937'>Depart at </font><b><font color='#D84315'>").append(depTime).append("</font></b>")
@@ -402,7 +605,7 @@ public class TimetableActivity extends AppCompatActivity {
 
         if (allClasses.isEmpty()) {
             TextView emptyView = new TextView(this);
-            emptyView.setText("No courses saved yet.\nAdd your weekly classes above to view your categorized timetable!");
+            emptyView.setText("No courses saved yet.\nAdd a class above or tap '📁 UPLOAD CSV' to import your timetable!");
             emptyView.setTextColor(Color.parseColor("#757575"));
             emptyView.setTextSize(13.5f);
             emptyView.setLineSpacing(6f, 1.2f);
@@ -414,7 +617,6 @@ public class TimetableActivity extends AppCompatActivity {
             return;
         }
 
-        // Apply Rich Colored & Bold Formatting to Top AI Advice Card
         CourseClass primaryClass = allClasses.get(0);
         tvAiScheduleAdvice.setText(buildRichFormattedAdvice(primaryClass, currentUv, currentTemp));
         tvAiScheduleAdvice.setLineSpacing(8f, 1.25f);
@@ -436,7 +638,6 @@ public class TimetableActivity extends AppCompatActivity {
             }
             anyShown = true;
 
-            // Day Header Banner (Refined typography & spacing)
             LinearLayout dayHeader = new LinearLayout(this);
             dayHeader.setOrientation(LinearLayout.HORIZONTAL);
             dayHeader.setGravity(Gravity.CENTER_VERTICAL);
@@ -471,7 +672,6 @@ public class TimetableActivity extends AppCompatActivity {
 
             layoutSavedClasses.addView(dayHeader);
 
-            // Render Course Cards with layered typography
             for (final CourseClass course : dayList) {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.HORIZONTAL);
@@ -492,7 +692,7 @@ public class TimetableActivity extends AppCompatActivity {
                 cardParams.setMargins(0, 0, 0, 12);
                 card.setLayoutParams(cardParams);
 
-                // Left Time Badge (Pill Container with crisp contrast)
+                // Left Time Pill
                 LinearLayout timeBadge = new LinearLayout(this);
                 timeBadge.setOrientation(LinearLayout.VERTICAL);
                 timeBadge.setGravity(Gravity.CENTER);
@@ -527,7 +727,7 @@ public class TimetableActivity extends AppCompatActivity {
 
                 card.addView(timeBadge);
 
-                // Middle Course Typography (Subject code in Bold Forest Green, name in dark slate)
+                // Middle Course Info
                 LinearLayout infoLayout = new LinearLayout(this);
                 infoLayout.setOrientation(LinearLayout.VERTICAL);
                 infoLayout.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -551,7 +751,7 @@ public class TimetableActivity extends AppCompatActivity {
 
                 card.addView(infoLayout);
 
-                // 🌟 Button with pure text "GO" (No emoji, styled as a premium Material pill)
+                // Pure Text "GO" Button
                 Button btnNavigate = new Button(this);
                 btnNavigate.setText("GO");
                 btnNavigate.setTextSize(12f);
@@ -575,12 +775,12 @@ public class TimetableActivity extends AppCompatActivity {
                             .putString("pending_nav_location", course.getLocation())
                             .putString("pending_nav_course", course.getSubjectCode())
                             .apply();
-                    Toast.makeText(this, "Routing to " + course.getLocation() + "...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "🌿 Routing to " + course.getLocation() + "...", Toast.LENGTH_SHORT).show();
                     finish();
                 });
                 card.addView(btnNavigate);
 
-                // Action Button: Edit (✎)
+                // Edit Button (✎)
                 Button btnEdit = new Button(this);
                 btnEdit.setText("✎");
                 btnEdit.setTextSize(12f);
@@ -594,7 +794,7 @@ public class TimetableActivity extends AppCompatActivity {
                 btnEdit.setOnClickListener(v -> startEditingCourse(course));
                 card.addView(btnEdit);
 
-                // Action Button: Delete (✕)
+                // Delete Button (✕)
                 Button btnDelete = new Button(this);
                 btnDelete.setText("✕");
                 btnDelete.setTextSize(12f);
@@ -628,6 +828,35 @@ public class TimetableActivity extends AppCompatActivity {
             emptyDay.setPadding(16, 32, 16, 32);
             emptyDay.setGravity(Gravity.CENTER);
             layoutSavedClasses.addView(emptyDay);
+        }
+    }
+
+    /**
+     * Directly reads 'sample_timetable.csv' from the app's compiled assets
+     * and batch-inserts the records into SQLite.
+     */
+    private void loadSampleFromAssets() {
+        List<String> lines = new ArrayList<>();
+        try (InputStream is = getAssets().open("sample_timetable.csv");
+             BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lines.add(line);
+            }
+
+            int imported = parseAndSaveCsvLines(lines.toArray(new String[0]));
+            if (imported > 0) {
+                Toast.makeText(this, "⚡ Successfully imported " + imported + " sample courses from App Assets!", Toast.LENGTH_LONG).show();
+                selectedFilterDay = 0;
+                buildDayFilterChips();
+                loadSavedClasses();
+            } else {
+                Toast.makeText(this, "⚠️ No valid courses found in assets sample file.", Toast.LENGTH_SHORT).show();
+            }
+
+        } catch (Exception e) {
+            Toast.makeText(this, "❌ Failed to load assets sample: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
