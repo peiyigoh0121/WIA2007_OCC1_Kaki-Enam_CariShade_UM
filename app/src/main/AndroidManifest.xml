@@ -31,11 +31,8 @@
             </intent-filter>
 
         </activity>
-<<<<<<< HEAD
-=======
         <activity android:name=".ui.ReportHazardActivity" android:exported="false" />
         <activity android:name=".ui.HazardFeedActivity" android:exported="false" />
->>>>>>> origin/part-e-heat-hazard
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -46,7 +43,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-<<<<<<< HEAD
 
         <activity
             android:name=".ui.LoginActivity"
@@ -61,8 +57,14 @@
             android:name=".ui.ProfileActivity"
             android:exported="false" />
 
-=======
->>>>>>> origin/part-e-heat-hazard
+        <activity
+            android:name=".ui.AIChatActivity"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ui.TimetableActivity"
+            android:parentActivityName=".MainActivity" />
+
     </application>
 
 </manifest>
