@@ -28,7 +28,6 @@
 
         </activity>
 
-<<<<<<< HEAD
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -52,8 +51,6 @@
             android:name=".ui.ProfileActivity"
             android:exported="false" />
 
-=======
->>>>>>> origin/part-b-weather-uv
     </application>
 
 </manifest>
