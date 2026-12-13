@@ -6,4 +6,7 @@
     <files-path
         name="internal_route_photos"
         path="pictures/CariShadeRoutePhotos" />
+    <external-files-path
+        name="hazard_photos"
+        path="Pictures/" />
 </paths>
