@@ -2,4 +2,28 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Wait to be change -->
+    <!-- Bar & Buttons -->
+    <color name="brand_green">#15803D</color>
+    <color name="dark_green">#166534</color>
+
+    <!-- AC Highlights -->
+    <color name="ac_blue">#0EA5E9</color>
+    <color name="secondary_ac_blue">#0284C7</color>
+    <color name="ac_light_blue">#E0F2FE</color>
+
+    <!-- Backgrounds & Surfaces -->
+    <color name="bg_light">#F7FAF8</color>
+    <color name="bg_card">#FFFFFF</color>
+    <color name="border_gray">#DCE5DF</color>
+
+    <!-- Text Colors -->
+    <color name="text_dark">#1C2B24</color>
+    <color name="text_gray">#5B7065</color>
+    <color name="text_white">#FFFFFF</color>
+
+    <!-- Navigation / Map -->
+    <color name="path_shaded">#16A34A</color>
+    <color name="path_sunny">#D97706</color>
 </resources>

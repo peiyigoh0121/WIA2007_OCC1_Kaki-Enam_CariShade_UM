@@ -75,6 +75,10 @@ import com.um.carishade.ui.FsktmIndoor3DViewerDialog;
 import com.um.carishade.ui.NavigationOverlayFragment;
 import com.um.carishade.ui.ShadedMapOverlayManager;
 import com.um.carishade.ui.ShelterDetailsBottomSheet;
+import com.um.carishade.data.SessionManager;
+import com.um.carishade.data.UserDatabaseHelper;
+import com.um.carishade.ui.LoginActivity;
+import com.um.carishade.ui.ProfileActivity;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.util.GeoPoint;
@@ -129,6 +133,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private CoolShelterDatabaseHelper shelterDbHelper;
     private CoolShelterOverlayManager shelterOverlayManager;
     private RoutePhotoDatabaseHelper photoDbHelper;
+    private SessionManager sessionManager;
+    private UserDatabaseHelper userDbHelper;
 
     private LocationManager locationManager;
     private GeoPoint deviceCurrentGeoPoint;
@@ -201,6 +207,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        sessionManager = new SessionManager(this);
+        if (!sessionManager.isLoggedIn()) {
+            Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return;
+        }
+        userDbHelper = new UserDatabaseHelper(this);
 
         Configuration.getInstance().setUserAgentValue(getPackageName());
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="80dp"
+    android:viewportWidth="200"
+    android:viewportHeight="80">
+
+    <!-- 1. Solid Roof Fill (extended slightly to 82 so there is no bottom gap) -->
+    <path
+        android:fillColor="@color/bg_light"
+        android:pathData="M100,2 L200,82 L0,82 Z" />
+
+    <!-- 2. Top Roof Border Only (left slope -> peak -> right slope, open at bottom) -->
+    <path
+        android:pathData="M0,80 L100,2 L200,80"
+        android:strokeColor="@color/brand_green"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+</vector>
