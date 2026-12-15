@@ -47,6 +47,10 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.LinearLayout;
+
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -86,6 +90,9 @@ import com.um.carishade.data.UserDatabaseHelper;
 import com.um.carishade.ui.LoginActivity;
 import com.um.carishade.ui.ProfileActivity;
 import com.um.carishade.ui.TimetableActivity;
+import com.um.carishade.ui.HazardFeedActivity;
+import com.um.carishade.ui.WeatherDashboardActivity;
+
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.util.GeoPoint;
@@ -227,7 +234,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         Configuration.getInstance().setUserAgentValue(getPackageName());
 
-        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         View rootMain = findViewById(R.id.main);
         ViewCompat.setOnApplyWindowInsetsListener(rootMain, (v, insets) -> {
@@ -257,6 +263,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         // ==========================================================
         FloatingActionButton fabAiChat = findViewById(R.id.fab_ai_chat);
         if (fabAiChat != null) {
+            if (fabAiChat.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp =
+                        (ViewGroup.MarginLayoutParams) fabAiChat.getLayoutParams();
+                lp.bottomMargin = dp(76);
+                fabAiChat.setLayoutParams(lp);
+            }
             fabAiChat.setOnClickListener(v -> {
                 Intent intent = new Intent(MainActivity.this, AIChatActivity.class);
                 startActivity(intent);
@@ -270,7 +282,32 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 startActivity(intent);
             });
         }
+
+        com.um.carishade.ui.AppNavHelper.attachGreenTopBar(this, "CariShade UM Map", false);
+        com.um.carishade.ui.AppNavHelper.attachBottomNav(this, com.um.carishade.ui.AppNavHelper.TAB_MAP);
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mapView != null) {
+            mapView.onResume();
+            applyMapSetup();
+        }
+        updateRecenterButtonVisibility();
+        startLocationUpdates();
+        autoLocateAndSetOrigin(false);
+        registerStepListeners();
+
+        // Check if user tapped a specific class card's navigation shortcut
+        if (!checkPendingTimetableNavigation()) {
+            syncNextClassWithMapBanner();
+        }
+
+        com.um.carishade.ui.AppNavHelper.attachGreenTopBar(this, "CariShade UM Map", false);
+        com.um.carishade.ui.AppNavHelper.attachBottomNav(this, com.um.carishade.ui.AppNavHelper.TAB_MAP);
+    }
+
 
     private void applyMapSetup() {
         if (mapView == null) {
@@ -680,7 +717,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         currentStepIndex = Math.max(0, Math.min(bestRoute.getSegments().size() - 1, stepIdx));
         distanceWalkedInSegmentMeters = 0.0;
-        isCameraFollowingUser = true;
+        isCameraFollowingUser = false;
 
         double targetMeters = getDistanceToStepTargetMeters(currentStepIndex);
         double currentMeters = (detectedStepsCount * METERS_PER_STEP) + manualStepOffsetMeters;
@@ -688,7 +725,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             manualStepOffsetMeters += (targetMeters - currentMeters);
         }
 
-        renderSingleRouteCleanly(bestRoute, currentStepIndex, true);
+        renderSingleRouteCleanly(bestRoute, currentStepIndex, false);
+        if (mapView != null && !activeRoutePoints.isEmpty()) {
+            org.osmdroid.util.BoundingBox box =
+                    org.osmdroid.util.BoundingBox.fromGeoPointsSafe(activeRoutePoints);
+            mapView.post(() -> mapView.zoomToBoundingBox(box, true, dp(110)));
+        }
         updateLiveTelemetryText();
         refreshPhotoButtonLabel();
     }
@@ -2170,23 +2212,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (mapView != null) {
-            mapView.onResume();
-            applyMapSetup();
-        }
-        updateRecenterButtonVisibility();
-        startLocationUpdates();
-        autoLocateAndSetOrigin(false);
-        registerStepListeners();
-
-        // Check if user tapped a specific class card's navigation shortcut
-        if (!checkPendingTimetableNavigation()) {
-            syncNextClassWithMapBanner();
-        }
-    }
 
     /**
      * Checks SharedPreferences for a pending navigation request from TimetableActivity,
@@ -2316,4 +2341,66 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
         super.onPause();
     }
+    private void buildModuleQuickBar(View rootMain) {
+        if (!(rootMain instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup rootGroup = (ViewGroup) rootMain;
+
+        LinearLayout bottomNavBar = new LinearLayout(this);
+        bottomNavBar.setId(View.generateViewId());
+        bottomNavBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomNavBar.setGravity(Gravity.CENTER_VERTICAL);
+        bottomNavBar.setPadding(dp(8), dp(6), dp(8), dp(6));
+        bottomNavBar.setBackgroundColor(Color.parseColor("#E6F2F1"));
+        bottomNavBar.setElevation(dp(8));
+
+        Button btnProfile = makeQuickBarButton("Profile");
+        btnProfile.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, ProfileActivity.class)));
+
+        Button btnWeather = makeQuickBarButton("Weather & UV");
+        btnWeather.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, WeatherDashboardActivity.class)));
+
+        Button btnHazards = makeQuickBarButton("Hazards");
+        btnHazards.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, HazardFeedActivity.class)));
+
+        LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        itemParams.setMarginStart(dp(4));
+        itemParams.setMarginEnd(dp(4));
+
+        bottomNavBar.addView(btnProfile, itemParams);
+        bottomNavBar.addView(btnWeather, itemParams);
+        bottomNavBar.addView(btnHazards, itemParams);
+
+        ViewGroup.LayoutParams lp = createAdaptedParams(
+                rootGroup,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                true,
+                false,
+                0,
+                0,
+                dp(76),
+                0
+        );
+        rootGroup.addView(bottomNavBar, lp);
+    }
+
+    private Button makeQuickBarButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(12f);
+        button.setTextColor(Color.WHITE);
+        button.setBackgroundColor(Color.parseColor("#1F6E68"));
+        button.setMinHeight(dp(40));
+        button.setMinimumHeight(dp(40));
+        return button;
+    }
+
+
 }

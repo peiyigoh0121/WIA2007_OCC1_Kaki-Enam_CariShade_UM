@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/mainActivity">
+
+    <activity
+        android:id="@+id/loginActivity"
+        android:name="com.um.carishade.ui.LoginActivity"
+        android:label="Login" />
+
+    <activity
+        android:id="@+id/mainActivity"
+        android:name="com.um.carishade.MainActivity"
+        android:label="CariShade UM">
+        <action
+            android:id="@+id/action_main_to_profile"
+            app:destination="@id/profileActivity" />
+        <action
+            android:id="@+id/action_main_to_weather"
+            app:destination="@id/weatherDashboardActivity" />
+        <action
+            android:id="@+id/action_main_to_hazardFeed"
+            app:destination="@id/hazardFeedActivity" />
+        <action
+            android:id="@+id/action_main_to_aiChat"
+            app:destination="@id/aiChatActivity" />
+        <action
+            android:id="@+id/action_main_to_timetable"
+            app:destination="@id/timetableActivity" />
+    </activity>
+
+    <activity
+        android:id="@+id/profileActivity"
+        android:name="com.um.carishade.ui.ProfileActivity"
+        android:label="Profile" />
+
+    <activity
+        android:id="@+id/weatherDashboardActivity"
+        android:name="com.um.carishade.ui.WeatherDashboardActivity"
+        android:label="Weather Dashboard" />
+
+    <activity
+        android:id="@+id/hazardFeedActivity"
+        android:name="com.um.carishade.ui.HazardFeedActivity"
+        android:label="Heat Hazard Reports">
+        <action
+            android:id="@+id/action_hazardFeed_to_reportHazard"
+            app:destination="@id/reportHazardActivity" />
+    </activity>
+
+    <activity
+        android:id="@+id/reportHazardActivity"
+        android:name="com.um.carishade.ui.ReportHazardActivity"
+        android:label="Report Heat Hazard" />
+
+    <activity
+        android:id="@+id/aiChatActivity"
+        android:name="com.um.carishade.ui.AIChatActivity"
+        android:label="AI Companion" />
+
+    <activity
+        android:id="@+id/timetableActivity"
+        android:name="com.um.carishade.ui.TimetableActivity"
+        android:label="Timetable" />
+
+</navigation>

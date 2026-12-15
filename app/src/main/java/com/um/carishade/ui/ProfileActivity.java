@@ -226,6 +226,21 @@ public class ProfileActivity extends AppCompatActivity {
         );
     }
 
+    private void setupUpNavigation() {
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setDisplayShowHomeEnabled(true);
+        }
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(android.view.MenuItem item) {
+        if (item.getItemId() == android.R.id.home) {
+            androidx.core.app.NavUtils.navigateUpFromSameTask(this);
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
 
     private void goToLogin() {
         Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);

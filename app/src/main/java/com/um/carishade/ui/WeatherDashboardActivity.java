@@ -1,44 +1,38 @@
-
 package com.um.carishade.ui;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.MenuItem;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 import com.um.carishade.R;
 import com.um.carishade.data.WeatherRepository;
 import com.um.carishade.logic.UvRiskCalculator;
-import com.um.carishade.model.WeatherData;
-
-import android.Manifest;
-import android.os.Build;
-import android.content.pm.PackageManager;
-
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-
-import androidx.work.Constraints;
-import androidx.work.NetworkType;
-import androidx.work.ExistingPeriodicWorkPolicy;
-import androidx.work.PeriodicWorkRequest;
-import androidx.work.WorkManager;
-
-import com.um.carishade.logic.WeatherWorker;
 import com.um.carishade.logic.WeatherNotificationHelper;
-
-import java.util.concurrent.TimeUnit;
-
+import com.um.carishade.logic.WeatherWorker;
+import com.um.carishade.model.WeatherData;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 public class WeatherDashboardActivity
         extends AppCompatActivity {
@@ -97,8 +91,18 @@ public class WeatherDashboardActivity
 
         scheduleWeatherChecks();
 
+        AppNavHelper.attachGreenTopBar(this, "Weather Dashboard");
+        AppNavHelper.attachBottomNav(this, AppNavHelper.TAB_WEATHER);
+
         loadWeather();
 
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppNavHelper.attachGreenTopBar(this, "Weather Dashboard");
+        AppNavHelper.attachBottomNav(this, AppNavHelper.TAB_WEATHER);
     }
 
     private void loadWeather() {
@@ -236,7 +240,6 @@ public class WeatherDashboardActivity
         }
     }
 
-
     private void requestNotificationPermission() {
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -255,6 +258,14 @@ public class WeatherDashboardActivity
                 );
             }
         }
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (AppNavHelper.handleUpSelected(this, item.getItemId())) {
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
     private void scheduleWeatherChecks() {
@@ -280,6 +291,7 @@ public class WeatherDashboardActivity
                         ExistingPeriodicWorkPolicy.KEEP,
                         weatherRequest
                 );
+
     }
 
 }

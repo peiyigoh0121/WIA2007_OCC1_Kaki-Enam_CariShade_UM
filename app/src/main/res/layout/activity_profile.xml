@@ -10,27 +10,28 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingBottom="32dp">
+        android:paddingBottom="88dp">
 
         <!-- Header Banner -->
         <View
             android:id="@+id/profileHeaderBg"
             android:layout_width="0dp"
-            android:layout_height="150dp"
+            android:layout_height="176dp"
             android:background="@color/dark_green"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <!-- Back Button -->
+        <!-- Back Button (pushed below status bar & camera cutout) -->
         <ImageButton
             android:id="@+id/backButton"
-            android:layout_width="55dp"
-            android:layout_height="52dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Back"
+            android:elevation="12dp"
             android:src="@android:drawable/ic_menu_revert"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
@@ -550,8 +551,6 @@
                     android:textColor="@color/text_dark"
                     android:textSize="16sp"
                     android:textStyle="bold" />
-
-
 
                 <View
                     android:layout_width="match_parent"

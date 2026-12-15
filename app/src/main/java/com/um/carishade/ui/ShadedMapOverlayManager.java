@@ -272,19 +272,21 @@ public class ShadedMapOverlayManager {
         double effectiveBearing = (bearing >= 0) ? bearing : calculateBearing(currentPos, ahead);
 
         apply3DPerspective(is3DModeEnabled);
+        double routeViewingZoom = 16.8;
         if (is3DModeEnabled) {
             mapView.setMapOrientation((float) -effectiveBearing, false);
-            double lookLat = currentPos.getLatitude() + (ahead.getLatitude() - currentPos.getLatitude()) * 0.35;
-            double lookLon = currentPos.getLongitude() + (ahead.getLongitude() - currentPos.getLongitude()) * 0.35;
-            mapView.getController().setZoom(WAZE_ZOOM_3D);
+            double lookLat = currentPos.getLatitude() + (ahead.getLatitude() - currentPos.getLatitude()) * 0.25;
+            double lookLon = currentPos.getLongitude() + (ahead.getLongitude() - currentPos.getLongitude()) * 0.25;
+            mapView.getController().setZoom(routeViewingZoom);
+            GeoPoint target = new GeoPoint(lookLat, lookLon);
             if (animate) {
-                mapView.getController().animateTo(new GeoPoint(lookLat, lookLon));
+                mapView.getController().animateTo(target);
             } else {
-                mapView.getController().setCenter(new GeoPoint(lookLat, lookLon));
+                mapView.getController().setCenter(target);
             }
         } else {
             mapView.setMapOrientation(0f, false);
-            mapView.getController().setZoom(WAZE_ZOOM_2D);
+            mapView.getController().setZoom(routeViewingZoom);
             if (animate) {
                 mapView.getController().animateTo(currentPos);
             } else {
