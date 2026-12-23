@@ -129,6 +129,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private static final int REQ_CAMERA_PERMISSION = 1002;
     private static final int REQ_LOCATION_PERMISSION = 1003;
     private static final double METERS_PER_STEP = 0.75;
+    private static final double MIN_ZOOM = 12.0;
+    private static final double MAX_ZOOM = 20.0;
+    private double lastTargetZoom = 17.0; // match your initial map zoom
+    private boolean isManualZooming = false;
+
+
 
     private MapView mapView;
     private CampusPathRepository pathRepository;
@@ -178,7 +184,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private MaterialButton btnSimStep;
     private MaterialButton btnAddPhoto;
     private MaterialButton btnViewPhotos;
-    private MaterialButton btnGpsAnd360;
     private MaterialButton btnIndoor3D;
     private TextView tvLiveTelemetry;
 
@@ -1468,17 +1473,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         btnIndoor3D.setOnClickListener(v -> openFsktm3DInterior());
         toolsRow.addView(btnIndoor3D);
 
-        btnGpsAnd360 = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnGpsAnd360.setText("📍 GPS & 360°");
-        btnGpsAnd360.setTextSize(11f);
-        btnGpsAnd360.setTextColor(THEME_GREEN);
-        btnGpsAnd360.setStrokeColor(ColorStateList.valueOf(THEME_GREEN));
-        btnGpsAnd360.setCornerRadius(dp(8));
-        btnGpsAnd360.setMinimumHeight(dp(36));
-        btnGpsAnd360.setPadding(dp(8), 0, dp(8), 0);
-        btnGpsAnd360.setOnClickListener(v -> launchDirectGpsAnd360RouteView());
-        toolsRow.addView(btnGpsAnd360);
-
         cardContent.addView(toolsRow);
 
         LinearLayout liveRow = new LinearLayout(this);
@@ -1647,15 +1641,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         updateRecenterButtonVisibility();
     }
 
-    private void zoomMapByStep(double deltaZoom) {
+    private void zoomMapByStep(double delta) {
         if (mapView == null) {
             return;
         }
-        applyMapSetup();
-        double currentZoom = mapView.getZoomLevelDouble();
-        double targetZoom = Math.max(15.0, Math.min(20.5, currentZoom + deltaZoom));
-        mapView.getController().zoomTo(targetZoom);
-        mapView.invalidate();
+        // Sync if the user pinched/scrolled manually, otherwise stack from lastTargetZoom
+        double baseZoom = Math.abs(mapView.getZoomLevelDouble() - lastTargetZoom) > 0.5
+                ? mapView.getZoomLevelDouble()
+                : lastTargetZoom;
+
+        lastTargetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, baseZoom + delta));
+
+        isManualZooming = true;
+        try {
+            mapView.getController().stopAnimation(false);
+            mapView.getController().setZoom(lastTargetZoom);
+            mapView.invalidate();
+        } finally {
+            mapView.post(() -> isManualZooming = false);
+        }
     }
 
     private void applyReverseSwapOnly(boolean nextReversed) {
@@ -2191,7 +2195,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     }
 
     private void triggerWazeAutoRecenter() {
-        if (mapView == null) {
+        if (mapView == null || isManualZooming) {
             return;
         }
         applyMapSetup();
