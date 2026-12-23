@@ -136,6 +136,14 @@ public class ProfileActivity extends AppCompatActivity {
             Toast.makeText(this, "Logged out", Toast.LENGTH_SHORT).show();
             goToLogin();
         });
+
+        AppNavHelper.attachBottomNav(this, AppNavHelper.TAB_PROFILE);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppNavHelper.attachBottomNav(this, AppNavHelper.TAB_PROFILE);
     }
 
     private void loadUserProfile() {

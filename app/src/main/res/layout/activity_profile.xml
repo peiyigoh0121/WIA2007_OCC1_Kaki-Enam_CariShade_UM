@@ -51,21 +51,32 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="@+id/backButton" />
 
-        <!-- Circular Profile Picture -->
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/profilePic"
-            android:layout_width="100dp"
-            android:layout_height="100dp"
-            android:padding="2dp"
-            android:scaleType="centerCrop"
+        <!-- Circular Profile Picture Container (solid bg + clean border, no cropping) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/profilePicContainer"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            app:cardBackgroundColor="@color/bg_card"
+            app:cardCornerRadius="56dp"
+            app:cardElevation="4dp"
+            app:contentPadding="0dp"
             app:layout_constraintBottom_toBottomOf="@+id/profileHeaderBg"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/profileHeaderBg"
-            app:shapeAppearanceOverlay="@style/CircleImageView"
             app:strokeColor="@color/bg_light"
-            app:strokeWidth="4dp"
-            tools:srcCompat="@tools:sample/avatars" />
+            app:strokeWidth="4dp">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/profilePic"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                app:shapeAppearanceOverlay="@style/CircleImageView"
+                tools:srcCompat="@tools:sample/avatars" />
+
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Change Profile Picture -->
         <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -75,9 +86,10 @@
             android:contentDescription="Change Profile Picture"
             android:src="@android:drawable/ic_menu_camera"
             app:backgroundTint="@color/brand_green"
+            app:elevation="6dp"
             app:fabCustomSize="34dp"
-            app:layout_constraintBottom_toBottomOf="@+id/profilePic"
-            app:layout_constraintEnd_toEndOf="@+id/profilePic"
+            app:layout_constraintBottom_toBottomOf="@+id/profilePicContainer"
+            app:layout_constraintEnd_toEndOf="@+id/profilePicContainer"
             app:maxImageSize="18dp"
             app:tint="@color/text_white" />
 
@@ -93,7 +105,7 @@
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/profilePic" />
+            app:layout_constraintTop_toBottomOf="@+id/profilePicContainer" />
 
         <!-- UM Email -->
         <TextView
@@ -117,10 +129,10 @@
             app:cardBackgroundColor="@color/border_gray"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/profileEmail">
+            app:layout_constraintTop_toBottomOf="@+id/profileEmail"
+            app:strokeWidth="0dp">
 
             <TextView
                 android:id="@+id/profileFaculty"
@@ -324,87 +336,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- User Summary Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/statusCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginTop="20dp"
-            android:layout_marginEnd="20dp"
-            app:cardBackgroundColor="@color/bg_card"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/umDetailsCard"
-            app:strokeColor="@color/border_gray"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="16dp">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/savedSpotsCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="5"
-                        android:textColor="@color/brand_green"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/savedSpots"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Saved Spots"
-                        android:textColor="@color/text_gray"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <View
-                    android:id="@+id/boarder"
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/border_gray" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/shadedRoutesCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="18"
-                        android:textColor="@color/brand_green"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/shadedTrip"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Shaded Trips"
-                        android:textColor="@color/text_gray"
-                        android:textSize="12sp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
         <!-- Shade Navigation Preferences Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/preferencesCard"
@@ -418,7 +349,7 @@
             app:cardElevation="0dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/statusCard"
+            app:layout_constraintTop_toBottomOf="@+id/umDetailsCard"
             app:strokeColor="@color/border_gray"
             app:strokeWidth="1dp">
 
