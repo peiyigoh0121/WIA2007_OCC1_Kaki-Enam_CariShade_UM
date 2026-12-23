@@ -129,6 +129,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private static final int REQ_CAMERA_PERMISSION = 1002;
     private static final int REQ_LOCATION_PERMISSION = 1003;
     private static final double METERS_PER_STEP = 0.75;
+    private double desiredZoom = Double.NaN;
+
 
     private MapView mapView;
     private CampusPathRepository pathRepository;
@@ -1647,14 +1649,25 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         updateRecenterButtonVisibility();
     }
 
+    private static final double MIN_ZOOM = 15.0;
+    private static final double MAX_ZOOM = 20.5;
+
     private void zoomMapByStep(double deltaZoom) {
         if (mapView == null) {
             return;
         }
-        applyMapSetup();
+
+        // Read the actual current zoom (or last requested zoom if an animation is mid-flight)
         double currentZoom = mapView.getZoomLevelDouble();
-        double targetZoom = Math.max(15.0, Math.min(20.5, currentZoom + deltaZoom));
-        mapView.getController().zoomTo(targetZoom);
+        double targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, currentZoom + deltaZoom));
+
+        // Keep MapView's own bounds in sync if you want hard clamps
+        mapView.setMinZoomLevel(MIN_ZOOM);
+        mapView.setMaxZoomLevel(MAX_ZOOM);
+
+        // Cancel any running zoom/scroll animation so rapid double-taps stack cleanly
+        mapView.getController().stopAnimation(false);
+        mapView.getController().setZoom(targetZoom);
         mapView.invalidate();
     }
 
@@ -2203,7 +2216,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     : activeRoutePoints.get(0);
             int idx = findClosestPointIndex(activeRoutePoints, pos);
             GeoPoint ahead = getAheadPointForCurrentPosition(idx, pos);
+
+            // Recenter position/orientation first
             applyWazeRecenterView(pos, ahead, true);
+
+            // Re-apply user's manual zoom if they zoomed in/out
+            if (!Double.isNaN(desiredZoom)) {
+                double clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, desiredZoom));
+                mapView.getController().stopAnimation(false);
+                mapView.getController().setZoom(clamped);
+            }
             mapView.invalidate();
         }
     }
