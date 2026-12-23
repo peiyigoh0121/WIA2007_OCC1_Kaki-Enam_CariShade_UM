@@ -715,8 +715,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (bestRoute == null || bestRoute.isEmpty() || activeRoutePoints.size() < 2) {
             return;
         }
-        currentStepIndex = Math.max(0, Math.min(bestRoute.getSegments().size() - 1, stepIdx));
+
+        int segmentCount = (bestRoute.getSegments() != null) ? bestRoute.getSegments().size() : 1;
+        currentStepIndex = Math.max(0, Math.min(Math.max(0, segmentCount - 1), stepIdx));
         distanceWalkedInSegmentMeters = 0.0;
+
+        // Keep camera free during step advances; only Recenter should move/frame the map
         isCameraFollowingUser = false;
 
         double targetMeters = getDistanceToStepTargetMeters(currentStepIndex);
@@ -726,11 +730,6 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
 
         renderSingleRouteCleanly(bestRoute, currentStepIndex, false);
-        if (mapView != null && !activeRoutePoints.isEmpty()) {
-            org.osmdroid.util.BoundingBox box =
-                    org.osmdroid.util.BoundingBox.fromGeoPointsSafe(activeRoutePoints);
-            mapView.post(() -> mapView.zoomToBoundingBox(box, true, dp(110)));
-        }
         updateLiveTelemetryText();
         refreshPhotoButtonLabel();
     }
@@ -1564,6 +1563,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             if (!isNavigating) {
                 startLiveNavigation();
             }
+            isCameraFollowingUser = false;
             onUserStepDetected(15);
         });
         liveRow.addView(btnSimStep);
